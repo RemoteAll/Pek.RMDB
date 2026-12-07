@@ -134,7 +134,10 @@ impl Table {
             return Ok(());
         }
 
-        let text = match std::fs::read_to_string(path) {
+        // 读取统一走 `dhrust::io::read_all_text`：它会去掉 C# `Encoding.UTF8` 写入的 BOM。
+        // 本 crate 的宽松解析器不跳 BOM —— 消费方此前只能各自兜底（如 DH.CentralControl 的
+        // `normalize_bom`），根因修在这里之后 C#/Rust 双向读写无需再打补丁。
+        let text = match dhrust::io::read_all_text(path) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(RmdbError::io(path, e)),

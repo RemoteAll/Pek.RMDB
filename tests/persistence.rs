@@ -59,6 +59,24 @@ fn reload_restores_data_indexes_and_unique_indexes() {
 }
 
 #[test]
+fn loads_csharp_file_with_utf8_bom() {
+    let (dir, db) = common::temp_db();
+    db.insert(user(1)).unwrap();
+    db.flush().unwrap();
+    let path = db.data_file::<User>();
+    drop(db);
+
+    // 复刻 C# `File.WriteAllText(..., Encoding.UTF8)`：在合法数据文件前加上 BOM
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, format!("\u{feff}{text}")).unwrap();
+
+    let db2 = MemoryDb::new(dir.path());
+    let all = db2.find_all::<User>();
+    assert_eq!(all.len(), 1, "带 BOM 的 C# 文件必须能直接读出（根因已修在 load）");
+    assert_eq!(all[0].username, "user1");
+}
+
+#[test]
 fn reload_fixes_id_counter_to_max_plus_one() {
     let (dir, db) = common::temp_db();
     for index in 1..=5 {
